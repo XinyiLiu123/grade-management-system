@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.SemesterMapper">
+
+    <select id="selectAll" resultType="Semester">
+        SELECT id, name, start_date, end_date, is_current, create_time
+        FROM semester ORDER BY start_date DESC
+    </select>
+
+    <select id="findById" resultType="Semester">
+        SELECT id, name, start_date, end_date, is_current, create_time
+        FROM semester WHERE id = #{id}
+    </select>
+
+    <select id="findCurrent" resultType="Semester">
+        SELECT id, name, start_date, end_date, is_current, create_time
+        FROM semester WHERE is_current = 1 ORDER BY start_date DESC LIMIT 1
+    </select>
+
+    <insert id="insert" parameterType="Semester" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO semester (name, start_date, end_date, is_current)
+        VALUES (#{name}, #{startDate}, #{endDate}, #{isCurrent})
+    </insert>
+
+    <update id="update" parameterType="Semester">
+        UPDATE semester
+        SET name = #{name}, start_date = #{startDate}, end_date = #{endDate}, is_current = #{isCurrent}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM semester WHERE id = #{id}
+    </delete>
+
+    <update id="clearCurrent">
+        UPDATE semester SET is_current = 0
+        <where>
+            <if test="excludeId != null">id != #{excludeId}</if>
+        </where>
+    </update>
+
+    <select id="countByName" resultType="int">
+        SELECT COUNT(*) FROM semester
+        WHERE name = #{name}
+        <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+</mapper>

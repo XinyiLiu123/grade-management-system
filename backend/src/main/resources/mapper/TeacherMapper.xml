@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.TeacherMapper">
+
+    <sql id="pageWhere">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (t.teacher_no LIKE CONCAT('%', #{keyword}, '%')
+                     OR t.name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="collegeId != null">AND t.college_id = #{collegeId}</if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultType="Teacher">
+        SELECT t.id, t.user_id, t.teacher_no, t.name, t.gender, t.college_id, t.title, t.phone, t.create_time,
+               c.name AS college_name, u.username
+        FROM teacher t
+        LEFT JOIN college c ON c.id = t.college_id
+        LEFT JOIN sys_user u ON u.id = t.user_id
+        <include refid="pageWhere"/>
+        ORDER BY t.teacher_no
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*) FROM teacher t
+        <include refid="pageWhere"/>
+    </select>
+
+    <select id="selectAll" resultType="Teacher">
+        SELECT t.id, t.teacher_no, t.name, t.college_id, t.title, c.name AS college_name
+        FROM teacher t LEFT JOIN college c ON c.id = t.college_id
+        ORDER BY t.teacher_no
+    </select>
+
+    <select id="findById" resultType="Teacher">
+        SELECT t.id, t.user_id, t.teacher_no, t.name, t.gender, t.college_id, t.title, t.phone,
+               c.name AS college_name, u.username
+        FROM teacher t
+        LEFT JOIN college c ON c.id = t.college_id
+        LEFT JOIN sys_user u ON u.id = t.user_id
+        WHERE t.id = #{id}
+    </select>
+
+    <select id="findByUserId" resultType="Teacher">
+        SELECT id, user_id, teacher_no, name, gender, college_id, title, phone
+        FROM teacher WHERE user_id = #{userId}
+    </select>
+
+    <insert id="insert" parameterType="Teacher" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO teacher (user_id, teacher_no, name, gender, college_id, title, phone)
+        VALUES (#{userId}, #{teacherNo}, #{name}, #{gender}, #{collegeId}, #{title}, #{phone})
+    </insert>
+
+    <update id="update" parameterType="Teacher">
+        UPDATE teacher
+        SET name = #{name}, gender = #{gender}, college_id = #{collegeId}, title = #{title}, phone = #{phone}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM teacher WHERE id = #{id}
+    </delete>
+
+    <select id="countByTeacherNo" resultType="int">
+        SELECT COUNT(*) FROM teacher
+        WHERE teacher_no = #{teacherNo}
+        <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+</mapper>

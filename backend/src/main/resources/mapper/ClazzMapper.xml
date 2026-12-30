@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.ClazzMapper">
+
+    <select id="selectList" resultType="Clazz">
+        SELECT cl.id, cl.major_id, cl.class_no, cl.name, cl.grade, cl.counselor, cl.create_time,
+               m.name AS major_name, c.name AS college_name,
+               (SELECT COUNT(*) FROM student s WHERE s.class_id = cl.id) AS student_count
+        FROM clazz cl
+        LEFT JOIN major m ON m.id = cl.major_id
+        LEFT JOIN college c ON c.id = m.college_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (cl.name LIKE CONCAT('%', #{keyword}, '%') OR cl.class_no LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="majorId != null">
+                AND cl.major_id = #{majorId}
+            </if>
+            <if test="collegeId != null">
+                AND m.college_id = #{collegeId}
+            </if>
+        </where>
+        ORDER BY cl.grade DESC, cl.class_no
+    </select>
+
+    <select id="selectByMajor" resultType="Clazz">
+        SELECT id, major_id, class_no, name, grade, counselor, create_time
+        FROM clazz WHERE major_id = #{majorId} ORDER BY class_no
+    </select>
+
+    <select id="findById" resultType="Clazz">
+        SELECT id, major_id, class_no, name, grade, counselor, create_time
+        FROM clazz WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="Clazz" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO clazz (major_id, class_no, name, grade, counselor)
+        VALUES (#{majorId}, #{classNo}, #{name}, #{grade}, #{counselor})
+    </insert>
+
+    <update id="update" parameterType="Clazz">
+        UPDATE clazz
+        SET major_id = #{majorId}, class_no = #{classNo}, name = #{name},
+            grade = #{grade}, counselor = #{counselor}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM clazz WHERE id = #{id}
+    </delete>
+
+    <select id="countByNo" resultType="int">
+        SELECT COUNT(*) FROM clazz
+        WHERE class_no = #{classNo}
+        <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+
+    <select id="countStudents" resultType="int">
+        SELECT COUNT(*) FROM student WHERE class_id = #{classId}
+    </select>
+</mapper>

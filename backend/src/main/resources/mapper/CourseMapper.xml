@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.CourseMapper">
+
+    <sql id="pageWhere">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (co.name LIKE CONCAT('%', #{keyword}, '%')
+                     OR co.course_no LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="collegeId != null">AND co.college_id = #{collegeId}</if>
+            <if test="courseType != null and courseType != ''">AND co.course_type = #{courseType}</if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultType="Course">
+        SELECT co.id, co.course_no, co.name, co.credit, co.hours, co.course_type,
+               co.college_id, co.description, co.create_time, c.name AS college_name
+        FROM course co
+        LEFT JOIN college c ON c.id = co.college_id
+        <include refid="pageWhere"/>
+        ORDER BY co.course_no
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*) FROM course co
+        <include refid="pageWhere"/>
+    </select>
+
+    <select id="selectAll" resultType="Course">
+        SELECT id, course_no, name, credit, hours, course_type, college_id
+        FROM course ORDER BY course_no
+    </select>
+
+    <select id="findById" resultType="Course">
+        SELECT id, course_no, name, credit, hours, course_type, college_id, description, create_time
+        FROM course WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="Course" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO course (course_no, name, credit, hours, course_type, college_id, description)
+        VALUES (#{courseNo}, #{name}, #{credit}, #{hours}, #{courseType}, #{collegeId}, #{description})
+    </insert>
+
+    <update id="update" parameterType="Course">
+        UPDATE course
+        SET course_no = #{courseNo}, name = #{name}, credit = #{credit}, hours = #{hours},
+            course_type = #{courseType}, college_id = #{collegeId}, description = #{description}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM course WHERE id = #{id}
+    </delete>
+
+    <select id="countByNo" resultType="int">
+        SELECT COUNT(*) FROM course
+        WHERE course_no = #{courseNo}
+        <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+</mapper>

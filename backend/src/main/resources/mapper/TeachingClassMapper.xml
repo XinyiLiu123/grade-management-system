@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.TeachingClassMapper">
+
+    <sql id="baseColumns">
+        tc.id, tc.class_code, tc.course_id, tc.teacher_id, tc.semester_id, tc.class_id,
+        tc.capacity, tc.status, tc.create_time,
+        co.course_no, co.name AS course_name, co.credit, co.course_type,
+        t.name AS teacher_name, t.teacher_no,
+        sem.name AS semester_name,
+        cl.name AS class_name, cl.class_no,
+        m.name AS major_name, col.name AS college_name,
+        (SELECT COUNT(*) FROM score s WHERE s.teaching_class_id = tc.id) AS student_count,
+        (SELECT COUNT(*) FROM score s WHERE s.teaching_class_id = tc.id AND s.total_score IS NOT NULL) AS entered_count,
+        (SELECT COUNT(*) FROM score s WHERE s.teaching_class_id = tc.id AND s.status = 2) AS published_count,
+        (SELECT s.status FROM score s WHERE s.teaching_class_id = tc.id LIMIT 1) AS score_status
+    </sql>
+
+    <sql id="pageWhere">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (co.name LIKE CONCAT('%', #{keyword}, '%')
+                     OR co.course_no LIKE CONCAT('%', #{keyword}, '%')
+                     OR tc.class_code LIKE CONCAT('%', #{keyword}, '%')
+                     OR t.name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="semesterId != null">AND tc.semester_id = #{semesterId}</if>
+            <if test="teacherId != null">AND tc.teacher_id = #{teacherId}</if>
+            <if test="classId != null">AND tc.class_id = #{classId}</if>
+            <if test="status != null">AND tc.status = #{status}</if>
+            <if test="scoreStatus != null">AND (SELECT s.status FROM score s WHERE s.teaching_class_id = tc.id LIMIT 1) = #{scoreStatus}</if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultType="TeachingClass">
+        SELECT <include refid="baseColumns"/>
+        FROM teaching_class tc
+        LEFT JOIN course co ON co.id = tc.course_id
+        LEFT JOIN teacher t ON t.id = tc.teacher_id
+        LEFT JOIN semester sem ON sem.id = tc.semester_id
+        LEFT JOIN clazz cl ON cl.id = tc.class_id
+        LEFT JOIN major m ON m.id = cl.major_id
+        LEFT JOIN college col ON col.id = m.college_id
+        <include refid="pageWhere"/>
+        ORDER BY tc.semester_id DESC, co.course_no
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        FROM teaching_class tc
+        LEFT JOIN course co ON co.id = tc.course_id
+        LEFT JOIN teacher t ON t.id = tc.teacher_id
+        <include refid="pageWhere"/>
+    </select>
+
+    <select id="findById" resultType="TeachingClass">
+        SELECT <include refid="baseColumns"/>
+        FROM teaching_class tc
+        LEFT JOIN course co ON co.id = tc.course_id
+        LEFT JOIN teacher t ON t.id = tc.teacher_id
+        LEFT JOIN semester sem ON sem.id = tc.semester_id
+        LEFT JOIN clazz cl ON cl.id = tc.class_id
+        LEFT JOIN major m ON m.id = cl.major_id
+        LEFT JOIN college col ON col.id = m.college_id
+        WHERE tc.id = #{id}
+    </select>
+
+    <select id="selectByTeacher" resultType="TeachingClass">
+        SELECT <include refid="baseColumns"/>
+        FROM teaching_class tc
+        LEFT JOIN course co ON co.id = tc.course_id
+        LEFT JOIN teacher t ON t.id = tc.teacher_id
+        LEFT JOIN semester sem ON sem.id = tc.semester_id
+        LEFT JOIN clazz cl ON cl.id = tc.class_id
+        LEFT JOIN major m ON m.id = cl.major_id
+        LEFT JOIN college col ON col.id = m.college_id
+        WHERE tc.teacher_id = #{teacherId}
+        <if test="semesterId != null">AND tc.semester_id = #{semesterId}</if>
+        ORDER BY tc.semester_id DESC, co.course_no
+    </select>
+
+    <insert id="insert" parameterType="TeachingClass" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO teaching_class (class_code, course_id, teacher_id, semester_id, class_id, capacity, status)
+        VALUES (#{classCode}, #{courseId}, #{teacherId}, #{semesterId}, #{classId}, #{capacity}, #{status})
+    </insert>
+
+    <update id="update" parameterType="TeachingClass">
+        UPDATE teaching_class
+        SET class_code = #{classCode}, course_id = #{courseId}, teacher_id = #{teacherId},
+            semester_id = #{semesterId}, class_id = #{classId}, capacity = #{capacity}, status = #{status}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM teaching_class WHERE id = #{id}
+    </delete>
+
+    <select id="countByCode" resultType="int">
+        SELECT COUNT(*) FROM teaching_class
+        WHERE class_code = #{classCode}
+        <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+
+    <select id="countBySemester" resultType="int">
+        SELECT COUNT(*) FROM teaching_class WHERE semester_id = #{semesterId}
+    </select>
+
+    <select id="countByClass" resultType="int">
+        SELECT COUNT(*) FROM teaching_class WHERE class_id = #{classId}
+    </select>
+
+    <select id="countByTeacher" resultType="int">
+        SELECT COUNT(*) FROM teaching_class WHERE teacher_id = #{teacherId}
+    </select>
+
+    <select id="countByCourse" resultType="int">
+        SELECT COUNT(*) FROM teaching_class WHERE course_id = #{courseId}
+    </select>
+</mapper>

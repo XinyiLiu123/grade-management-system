@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.StatMapper">
+
+    <select id="overview" resultType="java.util.Map">
+        SELECT
+            (SELECT COUNT(*) FROM student WHERE status = '在读') AS studentCount,
+            (SELECT COUNT(*) FROM teacher) AS teacherCount,
+            (SELECT COUNT(*) FROM course) AS courseCount,
+            (SELECT COUNT(*) FROM teaching_class) AS teachingClassCount,
+            (SELECT COUNT(*) FROM score WHERE status = 2) AS scoreCount,
+            (SELECT ROUND(AVG(total_score), 1) FROM score WHERE status = 2) AS avgScore,
+            (SELECT ROUND(SUM(CASE WHEN total_score >= 60 THEN 1 ELSE 0 END) * 100 / NULLIF(COUNT(*), 0), 1)
+               FROM score WHERE status = 2) AS passRate,
+            (SELECT COUNT(*) FROM score WHERE status = 0) AS pendingCount,
+            (SELECT COUNT(*) FROM score WHERE status = 1) AS submittedCount,
+            (SELECT COUNT(*) FROM score WHERE status = 3) AS returnedCount
+    </select>
+
+    <select id="collegeAverage" resultType="java.util.Map">
+        SELECT co.name AS name,
+               ROUND(AVG(s.total_score), 1) AS avgScore,
+               ROUND(SUM(CASE WHEN s.total_score >= 60 THEN 1 ELSE 0 END) * 100 / COUNT(*), 1) AS passRate,
+               COUNT(*) AS scoreCount
+        FROM score s
+        JOIN student st ON st.id = s.student_id
+        JOIN clazz cl ON cl.id = st.class_id
+        JOIN major m ON m.id = cl.major_id
+        JOIN college co ON co.id = m.college_id
+        WHERE s.status = 2
+        GROUP BY co.id, co.name
+        ORDER BY avgScore DESC
+    </select>
+
+    <select id="semesterTrend" resultType="java.util.Map">
+        SELECT sem.name AS name,
+               ROUND(AVG(s.total_score), 1) AS avgScore,
+               ROUND(SUM(CASE WHEN s.total_score >= 60 THEN 1 ELSE 0 END) * 100 / COUNT(*), 1) AS passRate,
+               COUNT(*) AS scoreCount
+        FROM score s
+        JOIN teaching_class tc ON tc.id = s.teaching_class_id
+        JOIN semester sem ON sem.id = tc.semester_id
+        WHERE s.status = 2
+        GROUP BY sem.id, sem.name, sem.start_date
+        ORDER BY sem.start_date
+    </select>
+
+    <select id="scoreDistribution" resultType="java.util.Map">
+        SELECT CASE
+                   WHEN total_score >= 90 THEN '90-100'
+                   WHEN total_score >= 80 THEN '80-89'
+                   WHEN total_score >= 70 THEN '70-79'
+                   WHEN total_score >= 60 THEN '60-69'
+                   ELSE '60以下'
+               END AS name,
+               COUNT(*) AS value
+        FROM score
+        WHERE status = 2
+        <if test="teachingClassId != null">AND teaching_class_id = #{teachingClassId}</if>
+        GROUP BY name
+    </select>
+
+    <select id="courseTypeAverage" resultType="java.util.Map">
+        SELECT co.course_type AS name,
+               ROUND(AVG(s.total_score), 1) AS avgScore,
+               COUNT(*) AS scoreCount
+        FROM score s
+        JOIN teaching_class tc ON tc.id = s.teaching_class_id
+        JOIN course co ON co.id = tc.course_id
+        WHERE s.status = 2
+        GROUP BY co.course_type
+        ORDER BY avgScore DESC
+    </select>
+
+    <select id="teachingClassStat" resultType="java.util.Map">
+        SELECT COUNT(*) AS total,
+               SUM(CASE WHEN total_score IS NOT NULL THEN 1 ELSE 0 END) AS entered,
+               ROUND(AVG(total_score), 1) AS avgScore,
+               MAX(total_score) AS maxScore,
+               MIN(total_score) AS minScore,
+               ROUND(AVG(usual_score), 1) AS avgUsual,
+               ROUND(AVG(exam_score), 1) AS avgExam,
+               SUM(CASE WHEN total_score >= 60 THEN 1 ELSE 0 END) AS passCount,
+               SUM(CASE WHEN total_score >= 90 THEN 1 ELSE 0 END) AS excellentCount,
+               SUM(CASE WHEN total_score &lt; 60 THEN 1 ELSE 0 END) AS failCount,
+               ROUND(SUM(CASE WHEN total_score >= 60 THEN 1 ELSE 0 END) * 100 / NULLIF(COUNT(total_score), 0), 1) AS passRate,
+               ROUND(SUM(CASE WHEN total_score >= 90 THEN 1 ELSE 0 END) * 100 / NULLIF(COUNT(total_score), 0), 1) AS excellentRate
+        FROM score
+        WHERE teaching_class_id = #{teachingClassId}
+    </select>
+
+    <select id="studentSummary" resultType="java.util.Map">
+        SELECT COUNT(*) AS courseCount,
+               IFNULL(SUM(co.credit), 0) AS totalCredit,
+               IFNULL(SUM(CASE WHEN s.total_score >= 60 THEN co.credit ELSE 0 END), 0) AS earnedCredit,
+               ROUND(AVG(s.total_score), 1) AS avgScore,
+               MAX(s.total_score) AS maxScore,
+               SUM(CASE WHEN s.total_score &lt; 60 THEN 1 ELSE 0 END) AS failCount,
+               ROUND(SUM(s.grade_point * co.credit) / NULLIF(SUM(co.credit), 0), 2) AS gpa
+        FROM score s
+        JOIN teaching_class tc ON tc.id = s.teaching_class_id
+        JOIN course co ON co.id = tc.course_id
+        WHERE s.student_id = #{studentId} AND s.status = 2
+    </select>
+
+    <select id="studentTermGpa" resultType="java.util.Map">
+        SELECT sem.name AS name,
+               ROUND(SUM(s.grade_point * co.credit) / NULLIF(SUM(co.credit), 0), 2) AS gpa,
+               ROUND(AVG(s.total_score), 1) AS avgScore,
+               COUNT(*) AS courseCount,
+               SUM(co.credit) AS credit
+        FROM score s
+        JOIN teaching_class tc ON tc.id = s.teaching_class_id
+        JOIN course co ON co.id = tc.course_id
+        JOIN semester sem ON sem.id = tc.semester_id
+        WHERE s.student_id = #{studentId} AND s.status = 2
+        GROUP BY sem.id, sem.name, sem.start_date
+        ORDER BY sem.start_date
+    </select>
+
+    <select id="classRanking" resultType="java.util.Map">
+        SELECT st.student_no AS studentNo,
+               st.name AS studentName,
+               cl.name AS className,
+               ROUND(SUM(s.grade_point * co.credit) / NULLIF(SUM(co.credit), 0), 2) AS gpa,
+               ROUND(AVG(s.total_score), 1) AS avgScore,
+               COUNT(*) AS courseCount,
+               SUM(CASE WHEN s.total_score &lt; 60 THEN 1 ELSE 0 END) AS failCount,
+               ROUND(SUM(co.credit), 1) AS totalCredit
+        FROM score s
+        JOIN student st ON st.id = s.student_id
+        JOIN clazz cl ON cl.id = st.class_id
+        JOIN teaching_class tc ON tc.id = s.teaching_class_id
+        JOIN course co ON co.id = tc.course_id
+        WHERE s.status = 2
+        <if test="semesterId != null">AND tc.semester_id = #{semesterId}</if>
+        <if test="classId != null">AND st.class_id = #{classId}</if>
+        GROUP BY st.id, st.student_no, st.name, cl.name
+        ORDER BY gpa DESC, avgScore DESC
+    </select>
+
+    <select id="teacherOverview" resultType="java.util.Map">
+        SELECT
+            (SELECT COUNT(*) FROM teaching_class tc WHERE tc.teacher_id = #{teacherId}) AS classCount,
+            (SELECT COUNT(DISTINCT tc.course_id) FROM teaching_class tc WHERE tc.teacher_id = #{teacherId}) AS courseCount,
+            (SELECT COUNT(DISTINCT s.student_id) FROM score s
+               JOIN teaching_class tc ON tc.id = s.teaching_class_id
+               WHERE tc.teacher_id = #{teacherId}) AS studentCount,
+            (SELECT COUNT(*) FROM teaching_class tc2
+               WHERE tc2.teacher_id = #{teacherId}
+                 AND EXISTS (SELECT 1 FROM score s2 WHERE s2.teaching_class_id = tc2.id AND s2.status IN (0, 3))) AS pendingCount,
+            (SELECT COUNT(*) FROM teaching_class tc3
+               WHERE tc3.teacher_id = #{teacherId}
+                 AND EXISTS (SELECT 1 FROM score s3 WHERE s3.teaching_class_id = tc3.id AND s3.status = 1)) AS submittedCount
+    </select>
+</mapper>

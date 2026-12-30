@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.StudentMapper">
+
+    <sql id="pageWhere">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (s.student_no LIKE CONCAT('%', #{keyword}, '%')
+                     OR s.name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="classId != null">AND s.class_id = #{classId}</if>
+            <if test="majorId != null">AND cl.major_id = #{majorId}</if>
+            <if test="collegeId != null">AND m.college_id = #{collegeId}</if>
+            <if test="status != null and status != ''">AND s.status = #{status}</if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultType="Student">
+        SELECT s.id, s.user_id, s.student_no, s.name, s.gender, s.class_id, s.enroll_year,
+               s.phone, s.email, s.status, s.create_time,
+               cl.name AS class_name, cl.class_no, cl.grade,
+               cl.major_id, m.name AS major_name, m.college_id, co.name AS college_name,
+               u.username
+        FROM student s
+        LEFT JOIN clazz cl ON cl.id = s.class_id
+        LEFT JOIN major m ON m.id = cl.major_id
+        LEFT JOIN college co ON co.id = m.college_id
+        LEFT JOIN sys_user u ON u.id = s.user_id
+        <include refid="pageWhere"/>
+        ORDER BY s.student_no
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        FROM student s
+        LEFT JOIN clazz cl ON cl.id = s.class_id
+        LEFT JOIN major m ON m.id = cl.major_id
+        <include refid="pageWhere"/>
+    </select>
+
+    <select id="findById" resultType="Student">
+        SELECT s.id, s.user_id, s.student_no, s.name, s.gender, s.class_id, s.enroll_year,
+               s.phone, s.email, s.status, s.create_time,
+               cl.name AS class_name, cl.major_id, m.name AS major_name, m.college_id, co.name AS college_name,
+               u.username
+        FROM student s
+        LEFT JOIN clazz cl ON cl.id = s.class_id
+        LEFT JOIN major m ON m.id = cl.major_id
+        LEFT JOIN college co ON co.id = m.college_id
+        LEFT JOIN sys_user u ON u.id = s.user_id
+        WHERE s.id = #{id}
+    </select>
+
+    <select id="findByUserId" resultType="Student">
+        SELECT id, user_id, student_no, name, gender, class_id, enroll_year, phone, email, status
+        FROM student WHERE user_id = #{userId}
+    </select>
+
+    <select id="findByStudentNo" resultType="Student">
+        SELECT id, user_id, student_no, name, gender, class_id, enroll_year, phone, email, status
+        FROM student WHERE student_no = #{studentNo}
+    </select>
+
+    <select id="selectByClass" resultType="Student">
+        SELECT id, student_no, name, gender, class_id, status
+        FROM student WHERE class_id = #{classId} AND status = '在读'
+        ORDER BY student_no
+    </select>
+
+    <insert id="insert" parameterType="Student" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO student (user_id, student_no, name, gender, class_id, enroll_year, phone, email, status)
+        VALUES (#{userId}, #{studentNo}, #{name}, #{gender}, #{classId}, #{enrollYear}, #{phone}, #{email}, #{status})
+    </insert>
+
+    <update id="update" parameterType="Student">
+        UPDATE student
+        SET name = #{name}, gender = #{gender}, class_id = #{classId}, enroll_year = #{enrollYear},
+            phone = #{phone}, email = #{email}, status = #{status}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM student WHERE id = #{id}
+    </delete>
+
+    <select id="countByStudentNo" resultType="int">
+        SELECT COUNT(*) FROM student
+        WHERE student_no = #{studentNo}
+        <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+</mapper>

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.ScoreMapper">
+
+    <select id="selectByTeachingClass" resultType="Score">
+        SELECT s.id, s.student_id, s.teaching_class_id, s.usual_score, s.exam_score, s.total_score,
+               s.grade_point, s.status, s.submit_time, s.publish_time, s.remark, s.create_time, s.update_time,
+               st.student_no, st.name AS student_name, cl.name AS class_name
+        FROM score s
+        JOIN student st ON st.id = s.student_id
+        LEFT JOIN clazz cl ON cl.id = st.class_id
+        WHERE s.teaching_class_id = #{teachingClassId}
+        ORDER BY st.student_no
+    </select>
+
+    <select id="selectByStudent" resultType="Score">
+        SELECT s.id, s.student_id, s.teaching_class_id, s.usual_score, s.exam_score, s.total_score,
+               s.grade_point, s.status, s.submit_time, s.publish_time, s.remark,
+               co.course_no, co.name AS course_name, co.credit, co.course_type,
+               sem.id AS semester_id, sem.name AS semester_name, t.name AS teacher_name,
+               tc.class_code
+        FROM score s
+        JOIN teaching_class tc ON tc.id = s.teaching_class_id
+        JOIN course co ON co.id = tc.course_id
+        JOIN semester sem ON sem.id = tc.semester_id
+        JOIN teacher t ON t.id = tc.teacher_id
+        WHERE s.student_id = #{studentId} AND s.status = 2
+        <if test="semesterId != null">AND tc.semester_id = #{semesterId}</if>
+        ORDER BY sem.start_date DESC, co.course_no
+    </select>
+
+    <select id="findById" resultType="Score">
+        SELECT id, student_id, teaching_class_id, usual_score, exam_score, total_score,
+               grade_point, status, submit_time, publish_time, remark, create_time, update_time
+        FROM score WHERE id = #{id}
+    </select>
+
+    <update id="update" parameterType="Score">
+        UPDATE score
+        SET usual_score = #{usualScore}, exam_score = #{examScore}, total_score = #{totalScore},
+            grade_point = #{gradePoint}, remark = #{remark}
+        WHERE id = #{id}
+    </update>
+
+    <insert id="insertRosterByClass">
+        INSERT INTO score (student_id, teaching_class_id, status)
+        SELECT st.id, #{teachingClassId}, 0
+        FROM student st
+        WHERE st.class_id = #{classId} AND st.status = '在读'
+    </insert>
+
+    <delete id="deleteByTeachingClass">
+        DELETE FROM score WHERE teaching_class_id = #{teachingClassId}
+    </delete>
+
+    <select id="countEntered" resultType="int">
+        SELECT COUNT(*) FROM score
+        WHERE teaching_class_id = #{teachingClassId}
+          AND usual_score IS NOT NULL AND exam_score IS NOT NULL AND total_score IS NOT NULL
+    </select>
+
+    <select id="countAll" resultType="int">
+        SELECT COUNT(*) FROM score WHERE teaching_class_id = #{teachingClassId}
+    </select>
+
+    <update id="updateStatusByTeachingClass">
+        UPDATE score
+        SET status = #{status},
+            submit_time = CASE WHEN #{status} = 1 THEN #{submitTime} ELSE submit_time END,
+            publish_time = CASE WHEN #{status} = 2 THEN #{publishTime} ELSE NULL END,
+            remark = #{remark}
+        WHERE teaching_class_id = #{teachingClassId}
+    </update>
+
+    <select id="countPublishedByStudent" resultType="int">
+        SELECT COUNT(*) FROM score WHERE student_id = #{studentId} AND status = 2
+    </select>
+
+    <select id="countByStudent" resultType="int">
+        SELECT COUNT(*) FROM score WHERE student_id = #{studentId}
+    </select>
+</mapper>
